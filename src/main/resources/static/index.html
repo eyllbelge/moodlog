@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Duygudaş</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 40px auto; background: #f3eefe; }
+        .kutu { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        input, select, textarea, button { width: 100%; padding: 10px; margin-bottom: 12px; box-sizing: border-box; font-family: inherit; }
+        button { background: #7c3aed; color: white; border: none; border-radius: 6px; cursor: pointer; }
+        .paylasim { border-bottom: 1px solid #ddd; padding: 10px 0; }
+        #sonuc { font-weight: bold; color: #7c3aed; }
+    </style>
+</head>
+<body>
+
+<h1>💛 Duygudaş</h1>
+
+<div class="kutu">
+    <h2>Bugün nasıl hissediyorsun?</h2>
+    <input id="takmaAd" placeholder="Takma adın">
+    <select id="duygu">
+        <option>Mutlu</option>
+        <option>Hüzünlü</option>
+        <option>Kaygılı</option>
+        <option>Öfkeli</option>
+        <option>Yorgun</option>
+    </select>
+    <textarea id="mesaj" placeholder="İçini dök..."></textarea>
+    <button onclick="paylas()">Paylaş</button>
+    <p id="sonuc"></p>
+</div>
+
+<div class="kutu">
+    <h2>Paylaşımlar</h2>
+    <select id="filtre" onchange="listele()">
+        <option value="">Hepsi</option>
+        <option>Mutlu</option>
+        <option>Hüzünlü</option>
+        <option>Kaygılı</option>
+        <option>Öfkeli</option>
+        <option>Yorgun</option>
+    </select>
+    <div id="liste"></div>
+</div>
+
+<script>
+    // Formdaki bilgileri backend'e gonderir
+    async function paylas() {
+        const paylasim = {
+            takmaAd: document.getElementById("takmaAd").value,
+            duygu: document.getElementById("duygu").value,
+            mesaj: document.getElementById("mesaj").value
+        };
+
+        if (paylasim.takmaAd === "") {
+            alert("Lütfen bir takma ad yaz.");
+            return;
+        }
+
+        // 1) Kaydet
+        await fetch("/api/paylasimlar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(paylasim)
+        });
+
+        // 2) Formu temizle (ayni kaydin tekrar gonderilmesini onler)
+        document.getElementById("takmaAd").value = "";
+        document.getElementById("mesaj").value = "";
+
+        // 3) Ayni duygudaki kisileri say
+        const cevap = await fetch("/api/paylasimlar/" + paylasim.duygu);
+        const ayniDuygudakiler = await cevap.json();
+
+        document.getElementById("sonuc").textContent =
+            "Şu an sen dahil " + ayniDuygudakiler.length + " kişi " + paylasim.duygu.toLowerCase() + " hissediyor 🤝";
+
+        listele();
+    }
+
+    // Paylasimlari backend'den alip ekranda gosterir
+    async function listele() {
+        const filtre = document.getElementById("filtre").value;
+        const adres = filtre === "" ? "/api/paylasimlar" : "/api/paylasimlar/" + filtre;
+
+        const cevap = await fetch(adres);
+        const paylasimlar = await cevap.json();
+
+        const liste = document.getElementById("liste");
+        liste.innerHTML = "";
+
+        for (const p of paylasimlar) {
+            const div = document.createElement("div");
+            div.className = "paylasim";
+
+            // Mesaj bossa sadece isim ve duyguyu yaz
+            if (p.mesaj) {
+                div.textContent = p.takmaAd + " (" + p.duygu + "): " + p.mesaj;
+            } else {
+                div.textContent = p.takmaAd + " (" + p.duygu + ")";
+            }
+
+            liste.appendChild(div);
+        }
+    }
+
+    // Sayfa acilinca listeyi yukle
+    listele();
+</script>
+
+</body>
+</html>
